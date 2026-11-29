@@ -3,14 +3,20 @@ import os
 import shutil
 import re
 from stuff.general import General
-from tools.helper import download_file, get_data_dir, host
+from tools.helper import get_data_dir, host
 from tools.logger import Logger
 from tools import container
 
 class Magisk(General):
     id = "magisk delta"
     partition = "system"
-    dl_link = "https://github.com/mistrmochov/magiskdeltaorig/raw/main/app-release.apk"
+    # Pinned Kitsune Mask / Magisk Delta 27.001 (mistrmochov/magiskdeltaorig 404 as of 2025).
+    dl_link = (
+        "https://github.com/RobThePCGuy/Root-Bluestacks-with-Kitsune-Mask/"
+        "releases/download/magisk-delta-kitsune-27.001/"
+        "Magisk-Delta-Kitsune-27.001-Canary.apk"
+    )
+    act_md5 = "3e9fa89890946e0a5d11ee2e4a36afbb"
     dl_file_name = "magisk.apk"
     extract_to = "/tmp/magisk_unpack"
     magisk_dir = os.path.join(partition, "etc", "init", "magisk")
@@ -52,12 +58,6 @@ on property:init.svc.zygote=restarting
 on property:init.svc.zygote=stopped
     exec u:r:su:s0 root root -- /dev/magisk_iqeoVo2mDrO/magisk --auto-selinux --zygote-restart
     """
-
-    def download(self):
-        if os.path.isfile(self.download_loc):
-            os.remove(self.download_loc)
-        Logger.info("Downloading latest Magisk-Delta to {} now ...".format(self.download_loc))
-        download_file(self.dl_link, self.download_loc)
 
     # require additional setup
     def setup(self):

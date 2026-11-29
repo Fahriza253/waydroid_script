@@ -1,15 +1,17 @@
 import gzip
+import hashlib
 import os
-import re
 import platform
 import re
 import subprocess
 import sys
-import requests
-from tools.logger import Logger
-from tqdm import tqdm
-import hashlib
+import zipfile
 from typing import Optional
+
+import requests
+from tqdm import tqdm
+
+from tools.logger import Logger
 
 
 def get_download_dir():
@@ -90,21 +92,40 @@ def shell(arg: str, env: Optional[str] = None):
     return a.stdout.read().decode("utf-8")
 
 def download_file(url, f_name):
-    md5 = ""
     response = requests.get(url, stream=True)
-    total_size_in_bytes = int(response.headers.get('content-length', 0))
-    block_size = 1024  # 1 Kibibyte
-    progress_bar = tqdm(total=total_size_in_bytes, unit='iB', unit_scale=True)
-    with open(f_name, 'wb') as file:
+    try:
+        response.raise_for_status()
+    except requests.HTTPError as err:
+        Logger.error(f"HTTP {response.status_code} downloading {url}")
+        raise ValueError(
+            f"Download failed (HTTP {response.status_code}): {url}"
+        ) from err
+
+    total_size_in_bytes = int(response.headers.get("content-length", 0))
+    block_size = 1024
+    progress_bar = tqdm(total=total_size_in_bytes, unit="iB", unit_scale=True)
+    with open(f_name, "wb") as file:
         for data in response.iter_content(block_size):
             progress_bar.update(len(data))
             file.write(data)
     progress_bar.close()
-    with open(f_name, "rb") as f:
-        bytes = f.read()
-        md5 = hashlib.md5(bytes).hexdigest()
     if total_size_in_bytes != 0 and progress_bar.n != total_size_in_bytes:
+        os.remove(f_name)
         raise ValueError("Something went wrong while downloading")
+
+    if not zipfile.is_zipfile(f_name):
+        with open(f_name, "rb") as f:
+            head = f.read(256)
+        os.remove(f_name)
+        if head.lstrip().startswith(b"<"):
+            raise ValueError(
+                f"Download from {url} returned HTML, not a zip archive "
+                "(upstream URL may be wrong or unavailable)"
+            )
+        raise ValueError(f"Download from {url} is not a valid zip archive")
+
+    with open(f_name, "rb") as f:
+        md5 = hashlib.md5(f.read()).hexdigest()
     return md5
 
 def host():
